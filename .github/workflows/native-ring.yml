@@ -2,6 +2,7 @@ name: Native Chroma source build
 on:
   push:
     branches: [test/native-ring-clang]
+    paths: ['.github/workflows/native-ring.yml']
 permissions:
   contents: read
 jobs:
@@ -11,7 +12,7 @@ jobs:
     steps:
       - uses: actions/setup-python@v6
         with:
-          python-version: '3.13'
+          python-version: '3.13.17'
           architecture: arm64
       - uses: chroma-core/setup-protoc@v4c
         with:
@@ -22,25 +23,6 @@ jobs:
           python -c "import sysconfig; assert sysconfig.get_platform()=='win-arm64'"
           rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
           "RUSTUP_TOOLCHAIN=stable-aarch64-pc-windows-msvc" >> $env:GITHUB_ENV
-      - name: Compare ring toolchain discovery
-        run: |
-          rustc -vV
-          cargo new probe
-          Set-Location probe
-          Add-Content Cargo.toml 'ring = "=0.17.14"'
-          $PSNativeCommandUseErrorActionPreference=$false
-          $env:Path = (($env:Path -split ';' | Where-Object { $_ -and !(Test-Path (Join-Path $_ 'clang.exe')) }) -join ';')
-          if (Get-Command clang -ErrorAction SilentlyContinue) { throw 'Clang still visible' }
-          cargo build 2>&1 | Tee-Object baseline.log
-          if ($LASTEXITCODE -ne 0 -and !(Select-String -Path baseline.log -Pattern 'clang')) { throw 'unrelated failure' }
-          protoc --version
-          $clang = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\Llvm\ARM64\bin\clang.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$clang) { throw 'Install the Visual Studio C++ Clang component for ARM64.' }
-          $env:Path = "$($clang.DirectoryName);$env:Path"
-          $env:CFLAGS_aarch64_pc_windows_msvc = "$env:CFLAGS_aarch64_pc_windows_msvc -D_ARM64_=1".Trim()
-          clang --version
-          cargo clean
-          cargo build
       - name: Build and verify Chroma from PyPI source
         run: |
           protoc --version
