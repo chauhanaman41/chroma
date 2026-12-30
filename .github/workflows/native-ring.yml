@@ -3,6 +3,9 @@ on:
   push:
     branches: [test/native-ring-clang]
     paths: ['.github/workflows/native-ring.yml']
+concurrency:
+  group: chroma-native-wheel-build
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -52,3 +55,28 @@ jobs:
               assert b[struct.unpack_from('<I',b,60)[0]:][:6]==b'PE\0\0\x64\xaa'
               print(wheel,pyd,'ARM64')
           '@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chroma-native
+          path: chromadb-1.5.9/wheels/*.whl
+          if-no-files-found: error
+  grpc:
+    runs-on: windows-11-arm
+    timeout-minutes: 100
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13.17'
+          architecture: arm64
+      - name: Resolve and build native gRPC
+        run: |
+          python -c "import sysconfig; assert sysconfig.get_platform()=='win-arm64'"
+          $env:TEMP='D:\t'
+          $env:TMP=$env:TEMP
+          New-Item -ItemType Directory -Force $env:TEMP
+          python -m pip wheel --no-deps --no-cache-dir 'grpcio>=1.58.0' -w wheels
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grpc-native
+          path: wheels/*.whl
+          if-no-files-found: error
