@@ -37,7 +37,10 @@ jobs:
           $wheels = @(Get-ChildItem wheels -Filter '*win_arm64.whl')
           if ($wheels.Count -ne 2) {throw 'Expected two native wheels'}
           $wheels | Get-FileHash | Format-List
-          D:\v\Scripts\python.exe -m pip install --report installed.json $wheels.FullName 'tokenizers==0.23.3'
+          Push-Location wheels
+          Copy-Item ../native-check/requirements-arm64.txt .
+          D:\v\Scripts\python.exe -m pip install --only-binary=:all: --require-hashes -r requirements-arm64.txt --report ../installed.json
+          Pop-Location
           D:\v\Scripts\python.exe -m pip check
           D:\v\Scripts\python.exe -m pip freeze
       - name: Native imports and vector searches
