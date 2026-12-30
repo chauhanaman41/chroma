@@ -1,0 +1,63 @@
+name: Native ARM64 Chroma 1.5.9 installation
+on:
+  push:
+    branches: [test/native-ring-clang]
+    paths: ['.github/workflows/native-install.yml','native-check/**']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  install:
+    runs-on: windows-11-arm
+    timeout-minutes: 65
+    env:
+      ANONYMIZED_TELEMETRY: 'False'
+      PIP_NO_CACHE_DIR: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: native-check
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13.17'
+          architecture: arm64
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52692976424
+          pattern: '*-native'
+          merge-multiple: true
+          path: wheels
+      - name: Install with all runtime dependencies
+        run: |
+          if ($env:RUNNER_ARCH -ne 'ARM64' -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {throw 'Requires ARM64'}
+          $PSNativeCommandUseErrorActionPreference=$true
+          python -m venv D:\v
+          $wheels = @(Get-ChildItem wheels -Filter '*win_arm64.whl')
+          if ($wheels.Count -ne 2) {throw 'Expected two native wheels'}
+          $wheels | Get-FileHash | Format-List
+          D:\v\Scripts\python.exe -m pip install --report installed.json $wheels.FullName
+          D:\v\Scripts\python.exe -m pip check
+          D:\v\Scripts\python.exe -m pip freeze
+      - name: Native imports and vector searches
+        run: |
+          $PSNativeCommandUseErrorActionPreference=$true
+          foreach ($mode in 'memory','write','reopen') {
+            D:\v\Scripts\python.exe -I native-check/run.py $mode
+          }
+      - name: Default embeddings with resolved packages
+        id: embeddings
+        run: D:\v\Scripts\python.exe -I native-check/run.py embedding
+      - name: Test tokenizers workaround if needed
+        if: failure() && steps.embeddings.outcome == 'failure'
+        run: |
+          $PSNativeCommandUseErrorActionPreference=$true
+          D:\v\Scripts\python.exe -m pip install tokenizers==0.23.3
+          D:\v\Scripts\python.exe -m pip check
+          D:\v\Scripts\python.exe -I native-check/run.py embedding
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-report
+          path: installed.json
