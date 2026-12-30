@@ -1,0 +1,45 @@
+name: Native Chroma checkout build
+on:
+  push:
+    branches: [test/native-chroma-doc]
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: windows-11-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          architecture: arm64
+      - name: Verify native tools
+        run: |
+          python -c "import sysconfig; assert sysconfig.get_platform()=='win-arm64'"
+          rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+          "RUSTUP_TOOLCHAIN=stable-aarch64-pc-windows-msvc" >> $env:GITHUB_ENV
+      - name: Test documented build
+        run: |
+          rustc -vV
+          python -m venv v
+          . .\v\Scripts\Activate.ps1
+          $clang = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\Llvm\ARM64\bin\clang.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$clang) { throw 'Install the Visual Studio C++ Clang component for ARM64.' }
+          $env:Path = "$($clang.DirectoryName);$env:Path"
+          $env:CFLAGS_aarch64_pc_windows_msvc = "$env:CFLAGS_aarch64_pc_windows_msvc -D_ARM64_=1".Trim()
+          clang --version
+          python -m pip wheel --no-deps --wheel-dir dist .
+          if ($LASTEXITCODE) { throw 'wheel build failed' }
+          @'
+          import pathlib, zipfile, struct
+          wheel, = pathlib.Path('dist').glob('*win_arm64.whl')
+          with zipfile.ZipFile(wheel) as z:
+              assert z.testzip() is None
+              pyd, = [f for f in z.namelist() if f.endswith('.pyd')]
+              b=z.read(pyd)
+              assert b[struct.unpack_from('<I',b,60)[0]:][:6]==b'PE\0\0\x64\xaa'
+              print(wheel,pyd,'ARM64')
+          '@ | python -
