@@ -16,6 +16,10 @@ jobs:
         with:
           python-version: '3.13'
           architecture: arm64
+      - uses: chroma-core/setup-protoc@v4c
+        with:
+          repo-token: ${{ github.token }}
+          version: v35.0
       - name: Verify native tools
         run: |
           python -c "import sysconfig; assert sysconfig.get_platform()=='win-arm64'"
@@ -26,6 +30,7 @@ jobs:
           rustc -vV
           python -m venv v
           . .\v\Scripts\Activate.ps1
+          protoc --version
           $clang = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\Llvm\ARM64\bin\clang.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$clang) { throw 'Install the Visual Studio C++ Clang component for ARM64.' }
           $env:Path = "$($clang.DirectoryName);$env:Path"

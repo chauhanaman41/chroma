@@ -62,7 +62,9 @@ If you have `tilt up` running, saving changes to your files will automatically r
 
 For a native build, use ARM64 Python in a virtual environment, Rust with the
 `aarch64-pc-windows-msvc` host toolchain, and Visual Studio with the ARM64
-C++ build tools, Windows SDK and C++ Clang component.
+C++ build tools, Windows SDK and C++ Clang component. Ensure the Protocol
+Buffers compiler (`protoc`) is on your shell's search path. Chroma's
+[Rust setup](.github/actions/rust/action.yaml) uses version 35.0.
 
 If `ring` cannot find `clang` even though Visual Studio is installed, the
 compiler may be outside your shell's search path. The following PowerShell
@@ -71,6 +73,7 @@ They also define the architecture macro needed by Windows SDK headers when
 compiling `simsimd`. The environment changes last only for this shell.
 
 ```powershell
+protoc --version
 $clang = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\Llvm\ARM64\bin\clang.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (!$clang) { throw 'Install the Visual Studio C++ Clang component for ARM64.' }
 $env:Path = "$($clang.DirectoryName);$env:Path"
