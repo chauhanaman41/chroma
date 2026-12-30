@@ -49,7 +49,16 @@ jobs:
           $env:Path = "$($clang.DirectoryName);$env:Path"
           $env:CFLAGS_aarch64_pc_windows_msvc = "$env:CFLAGS_aarch64_pc_windows_msvc -D_ARM64_=1".Trim()
           clang --version
-          python -m pip wheel --no-cache-dir --no-deps --no-binary chromadb chromadb==1.5.9 -w wheels
+          $pkg = (Invoke-RestMethod https://pypi.org/pypi/chromadb/1.5.9/json).urls | Where-Object packagetype -eq 'sdist'
+          Invoke-WebRequest $pkg.url -OutFile chroma.tar.gz
+          if ((Get-FileHash chroma.tar.gz).Hash -ne $pkg.digests.sha256) { throw 'Source hash mismatch' }
+          tar -xf chroma.tar.gz
+          Set-Location chromadb-1.5.9
+          Copy-Item Cargo.lock Cargo.original
+          cargo update -p generator --precise 0.8.9
+          if ($LASTEXITCODE) { throw 'Dependency update failed' }
+          Compare-Object (Get-Content Cargo.original) (Get-Content Cargo.lock) | Select-Object -First 30
+          python -m pip wheel --no-cache-dir --no-deps . -w wheels
           if ($LASTEXITCODE) { throw 'wheel build failed' }
           @'
           import pathlib, zipfile, struct
