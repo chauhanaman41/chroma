@@ -37,7 +37,7 @@ jobs:
           $wheels = @(Get-ChildItem wheels -Filter '*win_arm64.whl')
           if ($wheels.Count -ne 2) {throw 'Expected two native wheels'}
           $wheels | Get-FileHash | Format-List
-          D:\v\Scripts\python.exe -m pip install --report installed.json $wheels.FullName
+          D:\v\Scripts\python.exe -m pip install --report installed.json $wheels.FullName 'tokenizers==0.23.3'
           D:\v\Scripts\python.exe -m pip check
           D:\v\Scripts\python.exe -m pip freeze
       - name: Native imports and vector searches
@@ -46,16 +46,10 @@ jobs:
           foreach ($mode in 'memory','write','reopen') {
             D:\v\Scripts\python.exe -I native-check/run.py $mode
           }
-      - name: Default embeddings with resolved packages
-        id: embeddings
+      - name: Default embeddings with tokenizers 0.23.3
         run: D:\v\Scripts\python.exe -I native-check/run.py embedding
-      - name: Test tokenizers workaround if needed
-        if: failure() && steps.embeddings.outcome == 'failure'
-        run: |
-          $PSNativeCommandUseErrorActionPreference=$true
-          D:\v\Scripts\python.exe -m pip install tokenizers==0.23.3
-          D:\v\Scripts\python.exe -m pip check
-          D:\v\Scripts\python.exe -I native-check/run.py embedding
+      - name: Local server and HTTP client
+        run: D:\v\Scripts\python.exe -I native-check/server.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
